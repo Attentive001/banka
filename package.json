@@ -1,0 +1,14 @@
+{
+  "scripts": {
+    "start": "node server.js",
+    "lint": "eslint .",
+    "test": "jest"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^9.39.4",
+    "globals": "^17.7.0",
+    "jest": "^30.4.2",
+    "supertest": "^7.2.2"
+  }
+}
