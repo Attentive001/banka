@@ -6,6 +6,7 @@ const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 
 const app = express();
+module.exports = app;
  
 // configaration yibanze
 
@@ -28,7 +29,8 @@ app.get("/",(reg, res) =>{
 });
 
 // AUTHENTICATION ENDPOINTS (POST)
-app.post(" /api/v1/auth/create-staff", async (req, res) => {
+// admin akore staff account
+app.post("/api/v1/auth/create-staff", async (req, res) => {
     try {
         const { firstName, lastName, email, password, role } = req.body;
 
@@ -57,7 +59,7 @@ app.post(" /api/v1/auth/create-staff", async (req, res) => {
             role: role,    // Urugero: cashier, manager, admin
             isAdmin: false // Ushobora guhindura iyi niba uyu mukozi na we ari Admin
         };
-
+        users.push(newStaff);
         staff.push(newStaff);
 
         // 5. Igisubizo cya JSON
@@ -68,7 +70,8 @@ app.post(" /api/v1/auth/create-staff", async (req, res) => {
                 firstName: newStaff.firstName,
                 lastName: newStaff.lastName,
                 email: newStaff.email,
-                role: newStaff.role
+                role: newStaff.role,
+                cashierId: role === "cashier" ? newStaff.id : null
             }
         });
     } catch (error) {
@@ -93,16 +96,12 @@ app.post("/api/v1/auth/signup", async (req, res) => {
         const hashedPassword = await bcrypt.hash(password, 10);
   // stamanti umu user azakoresha  
    const newuser = {
-        status : 200,
-        data: {
-            id: users.length + 1, // id of newly created user
-            firstName:"string",
-            lastName:"string",
-            email:"",
-           password: hashedPassword
-}
-   };
-   users.push(newuser);
+    id: users.length + 1,
+    firstName,
+    email,
+    password: hashedPassword,
+    role: "client"
+};users.push(newuser);
    res.status(200).json({massage:"to create account is succesfull"});
     }catch(error){
         res.status(200).json({messege:"sever error" , error:error.messege})
@@ -119,16 +118,22 @@ app.post("/api/v1/auth/signup", async (req, res) => {
                return res.status(400).json({massage:"uzuzu email na password haruguru"})
             }
         const user = users.find(u => u.email === email);
-        if (!user) return res.status(401).json({ message: "Email cyangwa Password ntabwo ari zo!" });
+        if (!user) return res.status(401).json({ message: "Email  ntabwo ari yo!" });
            
         const isMatch = await bcrypt.compare(password, user.password);
-        if (!isMatch) return res.status(401).json({ message: "Email cyangwa Password ntabwo ari zo!" });
-       
+        if (!isMatch) return res.status(401).json({ message: "Password ntabwo ari yo!" });
+        console.log(user);    
         const token = jwt.sign(
-           { id: user.id, email: user.email },
-           JWT_SECRET,
-           { expiresIn: "1d" }
-        );
+    {
+       id:user.id,
+      email:user.email,
+      role:user.role || "client"
+    },
+     JWT_SECRET,
+    {
+     expiresIn:"1d"
+    }
+    );
 
          res.status(200).json({
             message: "Login successful",
@@ -141,12 +146,23 @@ app.post("/api/v1/auth/signup", async (req, res) => {
         }
     });     
     // Endpoint: POST /accounts  Create a bank account
-const authMiddleware = (req, res, next) => {
-  req.user = {
-    id: 1,
-    role: "admin"
-  };
-  next();
+const authMiddleware = (req,res,next)=>{
+ const authHeader = req.headers.authorization;
+ if(!authHeader){
+   return res.status(401).json({
+     error:"Token missing"
+   });
+ }
+ const token = authHeader.split(" ")[1];
+ try{
+   const decoded = jwt.verify(token, JWT_SECRET);
+   req.user = decoded;
+   next();
+ }catch(error){
+   return res.status(401).json({
+     error:"Invalid token"
+   });
+ }
 };
 let accounts = []; 
 
@@ -241,7 +257,7 @@ app.delete("/api/v1/accounts/:accountNumber", (req, res) => {
 // Database y'agateganyo y'ubusabe
 let transactionRequests = [];
 
-app.post("/transactions/request", authMiddleware, (req, res) => {
+app.post("api/v1/transactions/request", authMiddleware, (req, res) => {
     const { accountNumber, amount, type } = req.body;
      
      if (!accountNumber || !amount || !type ) {
@@ -262,12 +278,25 @@ app.post("/transactions/request", authMiddleware, (req, res) => {
     transactionRequests.push(newRequest);
     res.status(200).json({ status: 200, data: newRequest });
 });
+const isCashier = (req, res, next) => {
+   console.log(req.user);
+   console.log(req.user.role);
+
+   if (req.user && req.user.role ==="cashier") {
+      next();
+   } else {
+      res.status(403).json({
+         status: 403,
+         error: "Abacashier gusa ni bo bemerewe kubitsa!"
+      });
+   }
+};
 // Endpoint yo kubitsa amafaranga
-app.post(" /api/v1/transactions/:accountNumber/credit", authMiddleware, isCashier, async (req, res) => {
+app.post("/api/v1/transactions/:accountNumber/credit", authMiddleware, isCashier, async (req, res) => {
     try {
         const { accountNumber } = req.params;
-        const { amount, cashierId } = req.body; // cashierId ni ID y'umukozi uri kubikora
-
+        const { amount } = req.body;
+        const cashierId = req.user.id;
         // 1. Gushaka konti
         const account = accounts.find(acc => acc.accountNumber == accountNumber);
         if (!account) return res.status(404).json({ status: 404, error: "Konti ntabwo ibonetse!" });
@@ -305,22 +334,13 @@ app.post(" /api/v1/transactions/:accountNumber/credit", authMiddleware, isCashie
     } catch (error) {
         res.status(500).json({ status: 500, error: error.message });
     }
-});
-
-// Middleware yo kureba niba ari Staff (Cashier)
-const isCashier = (req, res, next) => {
-    // Reba niba uwo muntu yinjiriye mu "staff array" cyangwa niba role ye ari "cashier"
-    if (req.user && req.user.role === 'cashier') {
-        next();
-    } else {
-        res.status(403).json({ status: 403, error: "Abacashier gusa ni bo bemerewe kubitsa (credit)!" });
-    }
-};
+})
 // Endpoint yo kubikuza amafaranga
-app.post(" /api/v1/transactions/:accountNumber/debit", authMiddleware, isCashier, async (req, res) => {
+app.post("/api/v1/transactions/:accountNumber/debit", authMiddleware, isCashier, async (req, res) => {
     try {
         const { accountNumber } = req.params;
-        const { amount, cashierId } = req.body; // cashierId ni ID y'umukozi uri kubikora
+        const { amount } = req.body;
+        const cashierId = req.user.id; // cashierId ni ID y'umukozi uri kubikora
 
         // 1. Gushaka konti
         const account = accounts.find(acc => acc.accountNumber == accountNumber);
@@ -360,56 +380,7 @@ app.post(" /api/v1/transactions/:accountNumber/debit", authMiddleware, isCashier
         res.status(500).json({ status: 500, error: error.message });
     }
 });
- // admin akore staff account
-
-app.post("/api/auth/create-staff" , async (req, res) => {
-    try {
-        const { firstName, lastName, email, password, role } = req.body;
-
-        // 1. Validation: Kureba niba ibikenerwa byose byuzuye
-        if (!firstName || !lastName || !email || !password || !role) {
-            return res.status(400).json({ status: 400, error: "Uzuzu imyanya yose isabwa (name, email, password, role)." });
-        }
-
-        // 2. Kureba niba iyo email itari isanzwe ikoreshwa
-        const existingStaff = users.find(u => u.email === email);
-        if (existingStaff) {
-            return res.status(400).json({ status: 400, error: "Iyi email ifitwe n'undi mukozi cyangwa umukoresha." });
-        }
-
-        // 3. Hash password kugira ngo umutekano w'umukozi ube wizeye
-        const hashedPassword = await bcrypt.hash(password, 10);
-
-        // 4. Kurema Staff account
-        const newStaff = {
-            id: users.length + 1,
-            firstName,
-            lastName,
-            email,
-            password: hashedPassword,
-            type: "staff", // Iyi ni yo ibatandukanya n'aba-client
-            role: role,    // Urugero: cashier, manager, admin
-            isAdmin: false // Ushobora guhindura iyi niba uyu mukozi na we ari Admin
-        };
-
-        users.push(newStaff);
-
-        // 5. Igisubizo cya JSON
-        res.status(200).json({
-            status: 200,
-            data: {
-                id: newStaff.id,
-                firstName: newStaff.firstName,
-                lastName: newStaff.lastName,
-                email: newStaff.email,
-                role: newStaff.role
-            }
-        });
-    } catch (error) {
-        res.status(500).json({ status: 500, error: error.message });
-    }
-});
-
+ 
 //adimn can view allaacount 
 // Middleware: Admin na Staff gusa ni bo bemerewe kureba amakonti yose
 const isAdminOrStaff = (req, res, next) => {
@@ -486,8 +457,11 @@ app.post("/api/v1/auth/logout", authMiddleware, (req, res) => {
         res.status(500).json({ status: 500, error: error.message });
     }
 });
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+app.get("/test", (req, res) => {
+    res.json({ message: "Route irakora" });
 });
-
-module.exports = app;
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+  });
+}
