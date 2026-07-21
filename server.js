@@ -47,7 +47,6 @@ app.post("/api/v1/auth/create-staff", async (req, res) => {
 
         // 3. Hash password kugira ngo umutekano w'umukozi ube wizeye
         const hashedPassword = await bcrypt.hash(password, 10);
-
         // 4. Kurema Staff account
         const newStaff = {
             id: users.length + 1,
@@ -56,7 +55,7 @@ app.post("/api/v1/auth/create-staff", async (req, res) => {
             email,
             password: hashedPassword,
             type: "staff", // Iyi ni yo ibatandukanya n'aba-client
-            role: role,    // Urugero: cashier, manager, admin
+            role: role,    // Urugero: staff, manager, admin
             isAdmin: false // Ushobora guhindura iyi niba uyu mukozi na we ari Admin
         };
         users.push(newStaff);
@@ -71,7 +70,7 @@ app.post("/api/v1/auth/create-staff", async (req, res) => {
                 lastName: newStaff.lastName,
                 email: newStaff.email,
                 role: newStaff.role,
-                cashierId: role === "cashier" ? newStaff.id : null
+                staffId: role === "staff" ? newStaff.id : null
             }
         });
     } catch (error) {
@@ -86,7 +85,7 @@ app.post("/api/v1/auth/signup", async (req, res) => {
         const{firstName, email ,password } = req.body;
         
         if (!firstName || !email|| !password) {
-            return req.status(400).json({messege:"uzuzu ibisabwwa byose"});
+            return res.status(400).json({messege:"uzuzu ibisabwwa byose"});
         }
          const exiatingyser = users.find(u => u.email === email);
          if(exiatingyser){
@@ -172,6 +171,14 @@ app.post("/api/v1/accounts", (req, res) => {
 
         if (!firstName || !lastName || !email || !type || openingBalance === undefined) {
             return res.status(400).json({ status: 400, error: "Uzuzu imyanya yose isabwa." });
+            
+        }
+        const user = users.find(u => u.email === email);
+         if (!user) {
+            return res.status(404).json({
+                status: 404,
+                error: "Ntabwo uboneka muri system. Banza ukore signup."
+            });
         }
         const newAccount = {
             id: accounts.length + 1,
@@ -201,8 +208,7 @@ app.post("/api/v1/accounts", (req, res) => {
         res.status(500).json({ status: 500, error: "Server Error: " + error.message });
     }
 });
-
-  //Admin/Staff can activate or deactivate an account
+//Admin/Staff can activate or deactivate an account
 
 app.patch("/api/v1/accounts/:accountNumber", (req, res) => {
     const { accountNumber } = req.params;
@@ -222,26 +228,6 @@ app.patch("/api/v1/accounts/:accountNumber", (req, res) => {
         }
     });
 });
-
- // iyo umu kiriya abonyeko account ye yahindu nzee ikava kuri draft ikacya kuri active or diactive
- app.get("/api/v1/accounts/:accountNumber", (req, res) => {
-    const { accountNumber } = req.params;
-    const account = accounts.find(acc => acc.accountNumber == accountNumber);
-    
-    if (!account) return res.status(404).json({ status: 404, error: "Konti ntibonetse" });
-
-    // Client abona ko status yahindutse (ubuyobozi bwamaze kuyikora "active")
-    res.status(200).json({
-        status: 200,
-        data: { 
-            accountNumber: account.accountNumber, 
-            status: account.status,
-            balance: account.balance
-        }
-    });
-});
-
-
 // admin or staff can dilete you client account 
 app.delete("/api/v1/accounts/:accountNumber", (req, res) => {
     const { accountNumber } = req.params;
@@ -257,7 +243,7 @@ app.delete("/api/v1/accounts/:accountNumber", (req, res) => {
 // Database y'agateganyo y'ubusabe
 let transactionRequests = [];
 
-app.post("api/v1/transactions/request", authMiddleware, (req, res) => {
+app.post("/api/v1/transactions/request", authMiddleware, (req, res) => {
     const { accountNumber, amount, type } = req.body;
      
      if (!accountNumber || !amount || !type ) {
@@ -278,29 +264,32 @@ app.post("api/v1/transactions/request", authMiddleware, (req, res) => {
     transactionRequests.push(newRequest);
     res.status(200).json({ status: 200, data: newRequest });
 });
-const isCashier = (req, res, next) => {
+const isstaff = (req, res, next) => {
    console.log(req.user);
    console.log(req.user.role);
 
-   if (req.user && req.user.role ==="cashier") {
+   if (req.user && req.user.role ==="staff") {
       next();
    } else {
       res.status(403).json({
          status: 403,
-         error: "Abacashier gusa ni bo bemerewe kubitsa!"
+         error: "abastaff gusa ni bo bemerewe kubitsa!"
       });
    }
 };
 // Endpoint yo kubitsa amafaranga
-app.post("/api/v1/transactions/:accountNumber/credit", authMiddleware, isCashier, async (req, res) => {
+app.post("/api/v1/transactions/:accountNumber/credit", authMiddleware, isstaff, async (req, res) => {
     try {
         const { accountNumber } = req.params;
         const { amount } = req.body;
-        const cashierId = req.user.id;
+        const staffId = req.user.id;
         // 1. Gushaka konti
         const account = accounts.find(acc => acc.accountNumber == accountNumber);
         if (!account) return res.status(404).json({ status: 404, error: "Konti ntabwo ibonetse!" });
-
+        // Check account status
+         if( account.status !== "active"){
+         return res.status(400).json({status:400, error: "account is not active .plesae contact our line"});
+         }
         // 2. Kubara amafaranga mashya
         const oldBalance = account.balance;
         const newBalance = oldBalance + parseFloat(amount);
@@ -312,7 +301,7 @@ app.post("/api/v1/transactions/:accountNumber/credit", authMiddleware, isCashier
             accountNumber: accountNumber,
             type: "credit",
             amount: parseFloat(amount),
-            cashier: cashierId, // Uwakoreye transaction
+            staff: staffId, // Uwakoreye transaction
             oldBalance: oldBalance,
             newBalance: newBalance,
             createdOn: new Date()
@@ -326,7 +315,7 @@ app.post("/api/v1/transactions/:accountNumber/credit", authMiddleware, isCashier
                 transactionId: newTransaction.id,
                 accountNumber: accountNumber,
                 amount: newTransaction.amount,
-                cashier: cashierId,
+                staff: staffId,
                 transactionType: "credit",
                 accountBalance: newBalance.toString()
             }
@@ -336,11 +325,11 @@ app.post("/api/v1/transactions/:accountNumber/credit", authMiddleware, isCashier
     }
 })
 // Endpoint yo kubikuza amafaranga
-app.post("/api/v1/transactions/:accountNumber/debit", authMiddleware, isCashier, async (req, res) => {
+app.post("/api/v1/transactions/:accountNumber/debit", authMiddleware, isstaff, async (req, res) => {
     try {
         const { accountNumber } = req.params;
         const { amount } = req.body;
-        const cashierId = req.user.id; // cashierId ni ID y'umukozi uri kubikora
+        const staffId = req.user.id; // staffId ni ID y'umukozi uri kubikora
 
         // 1. Gushaka konti
         const account = accounts.find(acc => acc.accountNumber == accountNumber);
@@ -357,7 +346,7 @@ app.post("/api/v1/transactions/:accountNumber/debit", authMiddleware, isCashier,
             accountNumber: accountNumber,
             type: "debit",
             amount: parseFloat(amount),
-            cashier: cashierId, // Uwakoreye transaction
+            staff: staffId, // Uwakoreye transaction
             oldBalance: oldBalance,
             newBalance: newBalance,
             createdOn: new Date()
@@ -371,7 +360,7 @@ app.post("/api/v1/transactions/:accountNumber/debit", authMiddleware, isCashier,
                 transactionId: newTransaction.id,
                 accountNumber: accountNumber,
                 amount: newTransaction.amount,
-                cashier: cashierId,
+                staffId: staffId,
                 transactionType: "debit",
                 accountBalance: newBalance.toString()
             }

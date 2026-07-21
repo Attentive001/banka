@@ -28,7 +28,7 @@ const res = await request(app)
 .post(`/api/v1/transactions/${accountNumber}/credit`)
 .send({
 amount: 1000,
-cashierId: 1
+staffId: 1
 });
 
 
@@ -42,7 +42,7 @@ const res = await request(app)
 .post(`/api/v1/transactions/${accountNumber}/debit`)
 .send({
 amount: 500,
-cashierId: 1
+staffId: 1
 });
 
 
@@ -55,7 +55,7 @@ const res = await request(app)
 .post("/api/v1/transactions/9999999999/credit")
 .send({
 amount: 1000,
-cashierId: 1
+staffId: 1
 });
 
 

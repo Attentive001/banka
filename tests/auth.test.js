@@ -48,7 +48,7 @@ describe("Authentication Endpoints", () => {
           lastName: "Doe",
           email: "john@test.com",
           password: "123456",
-          role: "cashier"
+          role: "staff"
         });
 
       expect([200, 400]).toContain(res.statusCode);
