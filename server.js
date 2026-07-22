@@ -180,6 +180,14 @@ app.post("/api/v1/accounts", (req, res) => {
                 error: "Ntabwo uboneka muri system. Banza ukore signup."
             });
         }
+        // 2.5 Kureba niba user atarengeje accounts 2
+        const userAccounts = accounts.filter(acc => acc.owner === email);
+        if (userAccounts.length >= 2) {
+            return res.status(400).json({
+               status: 400,
+                error: "User ashobora kugira accounts 2 gusa."
+            });
+       }
         const newAccount = {
             id: accounts.length + 1,
             accountNumber: Math.floor(1000000000 + Math.random() * 9000000000), // Nomero y'konti (random)
@@ -287,8 +295,11 @@ app.post("/api/v1/transactions/:accountNumber/credit", authMiddleware, isstaff, 
         const account = accounts.find(acc => acc.accountNumber == accountNumber);
         if (!account) return res.status(404).json({ status: 404, error: "Konti ntabwo ibonetse!" });
         // Check account status
-         if( account.status !== "active"){
-         return res.status(400).json({status:400, error: "account is not active .plesae contact our line"});
+         if(account.status !== "active"){
+          return res.status(400).json({
+              status:400,
+          error:"Account is not active. Please contact our support line."
+           });
          }
         // 2. Kubara amafaranga mashya
         const oldBalance = account.balance;
@@ -332,14 +343,34 @@ app.post("/api/v1/transactions/:accountNumber/debit", authMiddleware, isstaff, a
         const staffId = req.user.id; // staffId ni ID y'umukozi uri kubikora
 
         // 1. Gushaka konti
-        const account = accounts.find(acc => acc.accountNumber == accountNumber);
-        if (!account) return res.status(404).json({ status: 404, error: "Konti ntabwo ibonetse!" });
+       const account = accounts.find(acc => acc.accountNumber == accountNumber);
 
-        // 2. Kubara amafaranga mashya
-        const oldBalance = account.balance;
-        const newBalance = oldBalance - parseFloat(amount);
-        account.balance = newBalance; 
+       if (!account) {
+       return res.status(404).json({
+         status: 404,
+            error: "Konti ntabwo ibonetse!"
+       });
+        
+       }
+       //1.5Check account status
+         if(account.status !== "active"){
+          return res.status(400).json({
+              status:400,
+          error:"Account is not active. Please contact our support line."
+           });
+         }
+       // 1.6 Check sufficient balance{}
+         if (parseFloat(amount) > account.balance) {
+         return res.status(400).json({
+        status: 400,
+        error: "Amafaranga ari kuri konti ntabwo ahagije"
+       });
+      }
 
+       //2. Kubara amafaranga mashya
+       const oldBalance = account.balance;
+       const newBalance = oldBalance - parseFloat(amount);
+       account.balance = newBalance; 
         // 3. Kwandika transaction
         const newTransaction = {
             id: transactions.length + 1,
