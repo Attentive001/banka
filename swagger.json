@@ -1,0 +1,264 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Banka API Documentation",
+    "version": "1.0.0",
+    "description": "API yorohereza abakiriya n'abakozi ba banki gukora imirimo yose."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000/api/v1"
+    }
+  ],
+  "paths": {
+    "/auth/signup": {
+      "post": {
+        "summary": "Kwiyandikisha (Signup)",
+        "description": "Ifasha umukoresha mushya gukora konti muri sisitemu.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "firstName": { "type": "string", "example": "Jean" },
+                  "lastName": { "type": "string", "example": "Mugabo" },
+                  "email": { "type": "string", "example": "jean.mugabo@gmail.com" },
+                  "password": { "type": "string", "example": "password123" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Umukoresha yiyandikishije neza" }
+        }
+      }
+    },
+    "/auth/signin": {
+      "post": {
+        "summary": "Kwinjira muri Sisitemu (Signin)",
+        "description": "Ifasha umukoresha kwinjira no kubona token.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": { "type": "string", "example": "jean.mugabo@gmail.com" },
+                  "password": { "type": "string", "example": "password123" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Winjiye neza wabonye Token" }
+        }
+      }
+    },
+    "/auth/create-staff": {
+      "post": {
+        "summary": "Gukora Staff cyangwa Admin (Create Staff/Admin)",
+        "description": "Byemewe na Admin gusa kugira ngo akore umukozi mushya cyangwa undi Admin.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "firstName": { "type": "string", "example": "Alice" },
+                  "lastName": { "type": "string", "example": "Uwase" },
+                  "email": { "type": "string", "example": "alice.staff@banka.com" },
+                  "password": { "type": "string", "example": "staffpassword" },
+                  "type": { "type": "string", "example": "staff" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Staff cyangwa Admin yaremwe neza" }
+        }
+      }
+    },
+    "/accounts": {
+      "post": {
+        "summary": "Gukora Konti ya Banki (Create Account)",
+        "description": "Ifasha umukoresha ufite token gufungura konti ya banki.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "firstName": { "type": "string", "example": "Jean" },
+                  "lastName": { "type": "string", "example": "Mugabo" },
+                  "email": { "type": "string", "example": "jean.mugabo@gmail.com" },
+                  "type": { "type": "string", "example": "savings" },
+                  "openingBalance": { "type": "number", "example": 10000 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Konti iremwe neza" }
+        }
+      }
+    },
+    "/accounts/{accountNumber}": {
+      "get": {
+        "summary": "Reba amakuru ya Konti runaka (Get Specific Account)",
+        "description": "Byemewe na Staff/Admin cyangwa nyirayo kugira ngo barebe amakuru ya konti.",
+        "parameters": [
+          {
+            "name": "accountNumber",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "example": "2615673929"
+          }
+        ],
+        "responses": {
+          "200": { "description": "Amakuru ya konti abonetse neza" }
+        }
+      },
+      "patch": {
+        "summary": "Gufungura cyangwa Gufunga Konti (Activate/Deactivate)",
+        "description": "Byemewe kuri Staff cyangwa Admin gusa kugira ngo bahindure status ya konti.",
+        "parameters": [
+          {
+            "name": "accountNumber",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "example": "2615673929"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": { "type": "string", "example": "active" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Status ya konti yahinduwe neza" }
+        }
+      },
+      "delete": {
+        "summary": "Gusiba Konti ya Banki (Delete Account)",
+        "description": "Byemewe na Staff cyangwa Admin gusa ngo basibe konti.",
+        "parameters": [
+          {
+            "name": "accountNumber",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "example": "2615673929"
+          }
+        ],
+        "responses": {
+          "200": { "description": "Konti yasibwe neza" }
+        }
+      }
+    },
+    "/transactions/request": {
+      "post": {
+        "summary": "Gusaba Transaction (Transaction Request)",
+        "description": "Ifasha umukoresha kohereza ubusabe bwo kubitsa cyangwa kubikuza.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "accountNumber": { "type": "string", "example": "2615673929" },
+                  "amount": { "type": "number", "example": 5000 },
+                  "type": { "type": "string", "example": "credit" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Ubusabe bwoherejwe neza" }
+        }
+      }
+    },
+    "/transactions/{accountNumber}/credit": {
+      "post": {
+        "summary": "Kubitsa amafaranga kuri Konti (Credit)",
+        "description": "Byemewe na Staff wo kwemeza ko amafaranga yinjijwe kuri konti.",
+        "parameters": [
+          {
+            "name": "accountNumber",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "example": "2615673929"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "amount": { "type": "number", "example": 5000 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Amafaranga abitswe neza kuri konti" }
+        }
+      }
+    },
+    "/transactions/{accountNumber}/debit": {
+      "post": {
+        "summary": "Kubikuza amafaranga kuri Konti (Debit)",
+        "description": "Byemewe na Staff wo kwemeza ko amafaranga avanywe kuri konti.",
+        "parameters": [
+          {
+            "name": "accountNumber",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "example": "2615673929"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "amount": { "type": "number", "example": 5000 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Amafaranga abikuwe neza kuri konti" }
+        }
+      }
+    }
+  }
+}
